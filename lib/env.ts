@@ -6,6 +6,8 @@ const envSchema = z.object({
   NEXTAUTH_SECRET: z.string().min(1, "NEXTAUTH_SECRET is required"),
   NEXTAUTH_URL: z.string().url().optional(),
   TOKEN_ENCRYPTION_KEY: z.string().min(1, "TOKEN_ENCRYPTION_KEY is required"),
+  // Set only while rotating TOKEN_ENCRYPTION_KEY (see scripts/rotate-encryption-key.ts).
+  TOKEN_ENCRYPTION_KEY_PREVIOUS: z.string().optional(),
   OAUTH_STATE_SECRET: z.string().min(1, "OAUTH_STATE_SECRET is required"),
   META_APP_ID: z.string().optional(),
   META_APP_SECRET: z.string().optional(),
@@ -25,6 +27,7 @@ const parsed = envSchema.safeParse({
   NEXTAUTH_SECRET: process.env.NEXTAUTH_SECRET,
   NEXTAUTH_URL: process.env.NEXTAUTH_URL ?? "http://localhost:3000",
   TOKEN_ENCRYPTION_KEY: process.env.TOKEN_ENCRYPTION_KEY,
+  TOKEN_ENCRYPTION_KEY_PREVIOUS: process.env.TOKEN_ENCRYPTION_KEY_PREVIOUS || undefined,
   OAUTH_STATE_SECRET: process.env.OAUTH_STATE_SECRET,
   META_APP_ID: process.env.META_APP_ID,
   META_APP_SECRET: process.env.META_APP_SECRET,

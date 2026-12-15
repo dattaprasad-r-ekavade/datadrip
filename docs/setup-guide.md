@@ -110,13 +110,13 @@ Open `D:\superadverts\.env.local` and update with your values:
 # Database (keep as is for local dev)
 DATABASE_URL="file:./prisma/dev.db"
 
-# NextAuth (already configured)
-NEXTAUTH_SECRET="Lkj2FdSsEnWQlQf3wLpA/Jc58Dq6tTnUMhDWTCTlAAw="
+# NextAuth: generate with `openssl rand -base64 32`
+NEXTAUTH_SECRET="<generate: openssl rand -base64 32>"
 NEXTAUTH_URL="http://localhost:3000"
 
-# Token encryption (already configured)
-TOKEN_ENCRYPTION_KEY="Lkj2FdSsEnWQlQf3wLpA/Jc58Dq6tTnUMhDWTCTlAAw="
-OAUTH_STATE_SECRET="dev-oauth-state-secret"
+# Token encryption: a DIFFERENT 32-byte key, also `openssl rand -base64 32`
+TOKEN_ENCRYPTION_KEY="<generate: openssl rand -base64 32>"
+OAUTH_STATE_SECRET="<generate: openssl rand -base64 32>"
 
 # Meta OAuth (SKIP FOR NOW - we're doing Google only)
 META_APP_ID="skip-for-mvp"
@@ -132,7 +132,7 @@ GOOGLE_REDIRECT_URI="http://localhost:3000/api/integrations/google-ads/callback"
 GOOGLE_ADS_DEVELOPER_TOKEN="YOUR_DEVELOPER_TOKEN_HERE"
 
 # Cron
-CRON_SECRET="dev-cron-secret"
+CRON_SECRET="<generate: openssl rand -hex 24>"
 ```
 
 ---
