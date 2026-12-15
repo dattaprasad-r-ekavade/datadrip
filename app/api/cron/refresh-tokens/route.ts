@@ -1,71 +1,81 @@
 import { NextRequest, NextResponse } from "next/server";
-import { env } from "@/lib/env";
+import { verifyCronAuthorization } from "@/lib/security/cron-auth";
 import { prisma } from "@/lib/prisma";
-import { exchangeForLongLivedToken } from "@/lib/integrations/meta";
-import { refreshGoogleToken } from "@/lib/integrations/google-ads";
-
-const isAuthorized = (request: NextRequest) => {
-  const authHeader = request.headers.get("authorization");
-  if (!authHeader) {
-    return false;
-  }
-  const [, token] = authHeader.split(" ");
-  return token === env.CRON_SECRET;
-};
+import { ProviderAuthService } from "@/lib/services/provider-auth";
 
 export async function POST(request: NextRequest) {
-  if (!isAuthorized(request)) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const authResult = verifyCronAuthorization(request);
+  if (!authResult.ok) {
+    return NextResponse.json({ error: authResult.error }, { status: authResult.status });
   }
 
   const now = new Date();
-  const metaThreshold = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
   const googleThreshold = new Date(now.getTime() + 10 * 60 * 1000);
 
-  const metaAccounts = await prisma.metaAccount.findMany({
-    where: { tokenExpiry: { lt: metaThreshold } },
-  });
-
-  let metaRefreshed = 0;
-  for (const account of metaAccounts) {
-    try {
-      const refreshed = await exchangeForLongLivedToken(account.accessToken);
-      await prisma.metaAccount.update({
-        where: { id: account.id },
-        data: {
-          accessToken: refreshed.access_token,
-          tokenExpiry: new Date(Date.now() + refreshed.expires_in * 1000),
-        },
-      });
-      metaRefreshed += 1;
-    } catch (error) {
-      console.error("Meta token refresh failed:", error);
-    }
-  }
-
-  const googleAccounts = await prisma.googleAccount.findMany({
-    where: { tokenExpiry: { lt: googleThreshold } },
+  // 1. Refresh expiring Google ProviderAuthorizations via per-authorization lock
+  const expiringGoogleAuths = await prisma.providerAuthorization.findMany({
+    where: {
+      provider: "GOOGLE",
+      status: "ACTIVE",
+      OR: [
+        { accessTokenExpiresAt: null },
+        { accessTokenExpiresAt: { lt: googleThreshold } },
+      ],
+    },
+    select: { id: true },
   });
 
   let googleRefreshed = 0;
-  for (const account of googleAccounts) {
+  let googleFailed = 0;
+  for (const auth of expiringGoogleAuths) {
     try {
-      const refreshed = await refreshGoogleToken(account.refreshToken);
-      await prisma.googleAccount.update({
-        where: { id: account.id },
-        data: {
-          accessToken: refreshed.access_token,
-          tokenExpiry: new Date(Date.now() + refreshed.expires_in * 1000),
-        },
+      await ProviderAuthService.ensureValidGoogleToken(auth.id, { forceRefresh: true });
+      googleRefreshed += 1;
+    } catch (error) {
+      googleFailed += 1;
+      console.error("Google ProviderAuthorization refresh failed:", error);
+    }
+  }
+
+  // Also refresh legacy GoogleAccount rows safely
+  const legacyGoogleAccounts = await prisma.googleAccount.findMany({
+    where: { tokenExpiry: { lt: googleThreshold } },
+    select: { id: true },
+  });
+  for (const account of legacyGoogleAccounts) {
+    try {
+      await ProviderAuthService.ensureValidLegacyGoogleAccountToken(account.id, {
+        forceRefresh: true,
       });
       googleRefreshed += 1;
     } catch (error) {
-      console.error("Google token refresh failed:", error);
+      googleFailed += 1;
+      console.error("Legacy GoogleAccount refresh failed:", error);
+    }
+  }
+
+  // 2. Inspect Meta authorizations explicitly (do not pretend Meta supports indefinite auto-refresh)
+  const activeMetaAuths = await prisma.providerAuthorization.findMany({
+    where: { provider: "META", status: "ACTIVE" },
+    select: { id: true },
+  });
+
+  let metaInspected = 0;
+  let metaReconnectRequired = 0;
+  for (const auth of activeMetaAuths) {
+    try {
+      const inspection = await ProviderAuthService.inspectAndUpdateMetaAuthorization(auth.id);
+      metaInspected += 1;
+      if (!inspection.isValid) {
+        metaReconnectRequired += 1;
+      }
+    } catch (error) {
+      console.error("Meta token inspection failed:", error);
     }
   }
 
   return NextResponse.json({
-    meta: { refreshed: metaRefreshed },
-    google: { refreshed: googleRefreshed },
+    google: { refreshed: googleRefreshed, failed: googleFailed },
+    meta: { inspected: metaInspected, reconnectRequired: metaReconnectRequired },
   });
 }

@@ -4,6 +4,12 @@ import * as bcrypt from "bcryptjs";
 const prisma = new PrismaClient();
 
 async function main() {
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "Refusing to run demo seed in production (NODE_ENV=production). Demo accounts must never be seeded in production."
+    );
+  }
+
   console.log("Seeding database...");
 
   // Create demo pricing plans

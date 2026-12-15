@@ -14,17 +14,34 @@ const createProviderSchema = z.object({
 
 const updateProviderSchema = createProviderSchema.partial();
 
+const SAFE_AI_PROVIDER_SELECT = {
+  id: true,
+  name: true,
+  provider: true,
+  model: true,
+  projectId: true,
+  priority: true,
+  isEnabled: true,
+  metadata: true,
+  createdAt: true,
+  updatedAt: true,
+} as const;
+
 export type CreateAIProviderInput = z.infer<typeof createProviderSchema>;
 export type UpdateAIProviderInput = z.infer<typeof updateProviderSchema>;
 
 export class AIProviderService {
   static async create(data: CreateAIProviderInput) {
     const validated = createProviderSchema.parse(data);
-    return prisma.aIProvider.create({ data: validated });
+    return prisma.aIProvider.create({
+      data: validated,
+      select: SAFE_AI_PROVIDER_SELECT,
+    });
   }
 
   static async list() {
     return prisma.aIProvider.findMany({
+      select: SAFE_AI_PROVIDER_SELECT,
       orderBy: [{ isEnabled: "desc" }, { priority: "asc" }],
     });
   }
@@ -34,10 +51,14 @@ export class AIProviderService {
     return prisma.aIProvider.update({
       where: { id },
       data: validated,
+      select: SAFE_AI_PROVIDER_SELECT,
     });
   }
 
   static async remove(id: string) {
-    return prisma.aIProvider.delete({ where: { id } });
+    return prisma.aIProvider.delete({
+      where: { id },
+      select: SAFE_AI_PROVIDER_SELECT,
+    });
   }
 }

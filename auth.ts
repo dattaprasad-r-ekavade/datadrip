@@ -1,12 +1,15 @@
 import NextAuth from "next-auth";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import type { Adapter } from "next-auth/adapters";
-import type { Role } from "@prisma/client";
 import Credentials from "next-auth/providers/credentials";
 import { compare } from "bcryptjs";
 
 import { authConfig } from "@/auth.config";
 import { prisma } from "@/lib/prisma";
+import { checkRateLimit, resetRateLimit } from "@/lib/security/rate-limit";
+
+const LOGIN_RATE_LIMIT = 10;
+const LOGIN_RATE_WINDOW_MS = 15 * 60 * 1000;
 
 const adapter = PrismaAdapter(prisma) as unknown as Adapter;
 
@@ -27,8 +30,15 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
           return null;
         }
 
+        const normalizedEmail = String(credentials.email).trim().toLowerCase();
+        const rateLimitKey = `auth:login:${normalizedEmail}`;
+        const rateCheck = checkRateLimit(rateLimitKey, LOGIN_RATE_LIMIT, LOGIN_RATE_WINDOW_MS);
+        if (!rateCheck.allowed) {
+          return null;
+        }
+
         const user = await prisma.user.findUnique({
-          where: { email: credentials.email as string },
+          where: { email: normalizedEmail },
         });
 
         if (!user || !user.hashedPassword) {
@@ -40,6 +50,8 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
         if (!isValid) {
           return null;
         }
+
+        resetRateLimit(rateLimitKey);
 
         return {
           id: user.id,
@@ -55,18 +67,17 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
   callbacks: {
     ...authConfig.callbacks,
     async jwt({ token, user, trigger }) {
-      // Initial sign in - add user data to token
       if (user) {
         token.id = user.id;
         token.role = user.role;
-        token.isSuperAdmin = user.isSuperAdmin;
-        token.agencyId = user.agencyId;
+        token.isSuperAdmin = Boolean(user.isSuperAdmin);
+        token.agencyId = user.agencyId ?? null;
       }
 
       // On update, refresh user data from database
-      if (trigger === "update") {
+      if (trigger === "update" && typeof token.id === "string") {
         const dbUser = await prisma.user.findUnique({
-          where: { id: token.id as string },
+          where: { id: token.id },
         });
         if (dbUser) {
           token.role = dbUser.role;
@@ -76,16 +87,6 @@ export const { auth, handlers, signIn, signOut } = NextAuth({
       }
 
       return token;
-    },
-    session: async ({ session, token }) => {
-      if (session.user && token) {
-        session.user.id = token.id as string;
-        session.user.role = token.role as Role;
-        session.user.isSuperAdmin = token.isSuperAdmin as boolean;
-        session.user.agencyId = token.agencyId as string | null;
-      }
-
-      return session;
     },
     signIn: async ({ user }) => {
       if (!user.email) {

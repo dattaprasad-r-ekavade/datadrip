@@ -5,7 +5,7 @@ export const metadata: Metadata = {
   description: "Security practices and controls used by SuperAdverts.",
 };
 
-const lastUpdated = "May 13, 2026";
+const lastUpdated = "December 15, 2026";
 
 export default function SecurityPage() {
   return (
@@ -30,18 +30,18 @@ export default function SecurityPage() {
 
         <h2>2. Authentication and Access Control</h2>
         <ul>
-          <li>Secure session-based authentication with role-based authorization</li>
-          <li>Password hashing for stored credentials</li>
-          <li>Scoped OAuth access for connected Meta and Google Ads accounts</li>
-          <li>Administrative actions restricted by role and auditability</li>
+          <li>JWT session authentication with Edge middleware protection and strict role-based access control (<code>SUPER_ADMIN</code>, <code>ADMIN</code>, <code>MEMBER</code>)</li>
+          <li>Bcrypt password hashing and brute-force rate limiting on authentication and invitation acceptance</li>
+          <li>Single-use, session-bound OAuth state tokens with open-redirect validation for Meta and Google Ads</li>
+          <li>Audit logging (<code>AuditLog</code>) for exports, data purges, OAuth/admin mutations, and billing events</li>
         </ul>
 
         <h2>3. Data Protection</h2>
         <ul>
           <li>TLS (HTTPS) for data in transit</li>
-          <li>Encryption at rest for stored customer and integration data</li>
-          <li>Secret management for API keys and integration credentials</li>
-          <li>Routine backups with controlled retention windows</li>
+          <li>AES-256-GCM application-level encryption at rest for OAuth tokens and AI provider API keys</li>
+          <li>Strict server-only credential access — tokens and keys are never serialized in browser API responses</li>
+          <li>HTML escaping and restrictive Content-Security-Policy headers on rendered report previews</li>
         </ul>
 
         <h2>4. Infrastructure Security</h2>

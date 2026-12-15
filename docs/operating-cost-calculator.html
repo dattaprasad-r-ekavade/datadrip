@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SuperAdverts monthly operating budget</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 var(--font-sans,system-ui);color:var(--foreground,#202430)}
+main{max-width:840px;margin:auto;font-variant-numeric:tabular-nums}
+h2{font-size:17px;margin:0 0 3px}
+p,small,label,summary{color:var(--muted-foreground,#616975);font-size:12px}
+p{margin:3px 0 10px}summary{cursor:pointer}
+form,.totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 14px}
+label{display:flex;flex-direction:column;gap:4px}
+select{font:inherit;font-size:13px;background:var(--card,white);color:var(--foreground,#202430);padding:7px;border:1px solid var(--border,#d5dbe4);border-radius:var(--radius,6px);width:100%}
+.check{grid-column:1/-1;flex-direction:row;align-items:center;gap:6px}
+.check input{margin:0}
+.totals{border-block:1px solid var(--border,#d5dbe4);padding:12px 0;margin:12px 0}
+.totals b{font-size:clamp(15px,3vw,21px);display:block;line-height:1.5}
+#bars{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px 12px;font-size:13px}
+#bars b{text-align:right}
+.bar{background:var(--secondary,#e9edf3);height:11px;border-radius:3px}
+.bar i{display:block;height:100%;border-radius:3px;background:var(--chart-1,#277fc5)}
+#status{font-size:12px;margin-top:12px}
+#warning{color:var(--warning,#944710);font-weight:600}
+@media(max-width:540px){form{grid-template-columns:1fr 1fr}.totals{gap:4px}.totals small{font-size:11px}#bars{font-size:12px;gap:7px}}
+</style></head>
+<body><main>
+<h2>SuperAdverts monthly operating budget</h2>
+<p>Planning estimates for India · 10 clients per agency · ₹95 per US dollar</p>
+<form id="settings">
+<label>Paying agencies<select id="n"><option>3</option><option selected>10</option><option>50</option><option>100</option><option>500</option></select></label>
+<label>Revenue per agency<select id="price"><option value="1499">₹1,499</option><option value="1999" selected>₹1,999</option><option value="2999">₹2,999</option><option value="3499">₹3,499</option></select></label>
+<label>Research briefs per agency<select id="briefs"><option>0</option><option selected>20</option><option>50</option><option>100</option></select></label>
+<label>Support per agency<select id="support"><option value="0">None</option><option value="30" selected>30 minutes</option><option value="60">1 hour</option><option value="120">2 hours</option></select></label>
+<label>Account refreshes<select id="cycles"><option value="1">Daily</option><option value="4">4 times daily</option><option value="24">Hourly</option></select></label>
+<label>AI model routing<select id="routing"><option value="mixed">Luna + Hydrogen</option><option value="premium">Hydrogen only</option></select></label>
+<label class="check"><input id="free" type="checkbox">Apply 5,000 shared free search queries if available</label>
+</form>
+<div class="totals"><div><small>Revenue</small><b id="rev"></b></div><div><small>Operating cost</small><b id="total"></b></div><div><small>Contribution</small><b id="balance"></b></div></div>
+<div id="bars"></div>
+<div id="status"></div><p id="warning" role="status"></p>
+<details><summary>Assumptions and exclusions</summary><p>Per agency each month, 40 assessments, 100 copy or keyword tasks, 400 MCP reads and three search queries per research brief. The default uses Luna for routine work and Hydrogen for research. Includes ₹500/hour support, a 2% payment fee and a contingency for operations. Excludes tax, acquisition, engineering, third-party data subscriptions, paid messaging and other overhead. Contribution is before these expenses. Assumes optimized jobs. Quota warnings show demand, even when it exceeds capacity. See the accompanying AI and operations plan for the full model and sources.</p></details>
+</main><script>
+function estimate(n,price,briefs,support,cycles,premium,free) {
+  const fx=95, clients=n*10, sync=clients*2*cycles*30;
+  const jobs=sync+n*(40+100+briefs+40+50+20);
+  const messages=Math.ceil(jobs*11/10);
+  const traffic=n*5400, requests=traffic+messages;
+  const cpu=(traffic*0.05+messages*0.2)/3600;
+  const gbHours=2*(traffic*0.3+messages*5)/3600;
+  const compute=cpu*0.14+gbHours*0.0116+requests*0.60/1e6;
+  const web=20+Math.max(0,compute-20);
+  const rows=sync*10*7;
+  const writes=rows*3;
+  const scaler=n>=100 || writes>20e6;
+  const db=scaler?29+Math.max(0,writes/1e6-100)*0.8:5.99+Math.max(0,writes/1e6-25);
+  const platform=fx*(web+db+messages/1e5+50*n*0.10/1000);
+  const reserve=fx*(15+0.20*n);
+  const tokens=fx*n*(0.44*(premium?1.50:0.10)+0.10*(premium?7.50:0.50)+briefs*(0.008*1.50+0.0015*7.50));
+  const searches=briefs*n*3;
+  const search=fx*Math.max(0,searches-(free?5000:0))*0.014;
+  const revenue=n*price, payments=revenue*0.02, labour=n*support/60*500;
+  const service=platform+reserve+tokens+search;
+  const total=service+payments+labour, balance=revenue-total;
+  return {n,clients,sync,rows,web,compute,db,platform,reserve,tokens,search,searches,scaler,messages,revenue,payments,labour,service,total,balance};
+}
+const el=id=>document.getElementById(id),fmt=v=>Math.round(v).toLocaleString('en-IN'),money=v=>(v<0?'−':'')+'₹'+fmt(Math.abs(v));
+function draw(){
+ const [n,price,briefs,support,cycles]=['n','price','briefs','support','cycles'].map(k=>Number(el(k).value))
+ const s=estimate(n,price,briefs,support,cycles,el('routing').value==='premium',el('free').checked)
+ for(const [key,v] of [['rev',s.revenue],['total',s.total],['balance',s.balance]])el(key).textContent=money(v)
+ const rows=[['Hosting, DB, queue & email',s.platform],['Operations reserve',s.reserve],['AI tokens',s.tokens],['Web research',s.search],['Payment processing',s.payments],['Support time',s.labour]]
+ const max=Math.max(...rows.map(r=>r[1]))
+ el('bars').innerHTML=rows.map(([label,v])=>'<span>'+label+'</span><div class="bar"><i style="width:'+100*v/max+'%"></i></div><b>'+money(v)+'</b>').join('')
+ el('status').textContent=money(s.service)+' technology budget · '+money(s.total/n)+' total cost per agency · '+fmt(s.sync/30)+' account syncs/day · '+fmt(s.rows)+' metric upserts/month'
+ const warnings=[]
+ if(s.searches/30>1500)warnings.push('Average search demand exceeds the assumed daily cap.')
+ if(s.sync/60+n*40/30>15000)warnings.push('Google Ads demand exceeds Basic daily capacity.')
+ if(s.sync/60>2880)warnings.push('Google sync alone exceeds Explorer access.')
+ if(cycles>1)warnings.push('Frequent refreshes require a narrower incremental import and more worker capacity.')
+ el('warning').textContent=warnings.join(' ')
+}
+el('settings').addEventListener('change',draw); draw()
+</script></body></html>

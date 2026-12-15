@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { buildRateLimitHeaders, checkPolicyRateLimit } from "@/lib/security/rate-limit";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -31,7 +32,26 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
+  const rate = checkPolicyRateLimit({
+    scope: "user",
+    identifier: session.user.id,
+    endpoint: "reports:preview",
+    limit: 60,
+    windowMs: 5 * 60 * 1000,
+  });
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { error: "Too many report preview requests. Please slow down." },
+      { status: 429, headers: buildRateLimitHeaders(rate, 60) }
+    );
+  }
+
   return new NextResponse(report.reportHtml, {
-    headers: { "Content-Type": "text/html; charset=utf-8" },
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy":
+        "default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'self'; base-uri 'none'; form-action 'none'",
+    },
   });
 }

@@ -8,16 +8,20 @@ const createAgencySchema = z.object({
   aiEnabled: z.boolean().optional().default(true),
 });
 
-const updateAgencySchema = z.object({
+const updateAgencySettingsSchema = z.object({
   name: z.string().min(1, "Agency name is required").optional(),
   timezone: z.string().optional(),
-  plan: z.enum(["STARTER", "GROWTH", "SCALE", "ENTERPRISE"]).optional(),
   aiEnabled: z.boolean().optional(),
   settings: z.any().optional(),
 });
 
+const updateAgencyAdminSchema = updateAgencySettingsSchema.extend({
+  plan: z.enum(["STARTER", "GROWTH", "SCALE", "ENTERPRISE"]).optional(),
+});
+
 export type CreateAgencyInput = z.infer<typeof createAgencySchema>;
-export type UpdateAgencyInput = z.infer<typeof updateAgencySchema>;
+export type UpdateAgencySettingsInput = z.infer<typeof updateAgencySettingsSchema>;
+export type UpdateAgencyInput = z.infer<typeof updateAgencyAdminSchema>;
 
 export class AgencyService {
   static async create(data: CreateAgencyInput) {
@@ -59,8 +63,17 @@ export class AgencyService {
     });
   }
 
+  static async updateSettings(id: string, data: UpdateAgencySettingsInput) {
+    const validatedData = updateAgencySettingsSchema.parse(data);
+
+    return prisma.agency.update({
+      where: { id },
+      data: validatedData,
+    });
+  }
+
   static async update(id: string, data: UpdateAgencyInput) {
-    const validatedData = updateAgencySchema.parse(data);
+    const validatedData = updateAgencyAdminSchema.parse(data);
 
     return prisma.agency.update({
       where: { id },

@@ -1,9 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { InvitationService } from "@/lib/services/invitations";
-import { PricingService } from "@/lib/services/pricing";
+import { QuotaService } from "@/lib/services/quotas";
 import { sendEmail } from "@/lib/services/email";
+import { canPerformAction } from "@/lib/auth/rbac";
+
+const inviteSchema = z.object({
+  email: z.string().trim().email(),
+  role: z.enum(["ADMIN", "MEMBER"]).default("MEMBER"),
+});
 
 export async function GET() {
   const session = await auth();
@@ -39,48 +46,29 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "No agency found" }, { status: 400 });
   }
 
-  if (!user.isSuperAdmin && user.role === "MEMBER") {
+  if (!canPerformAction(user, "invitation:create", user.agencyId)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   const agency = await prisma.agency.findUnique({
     where: { id: user.agencyId },
-    select: {
-      id: true,
-      plan: true,
-      _count: {
-        select: {
-          users: true,
-        },
-      },
-    },
+    select: { id: true },
   });
 
   if (!agency) {
     return NextResponse.json({ error: "Agency not found" }, { status: 404 });
   }
 
-  const plan = await PricingService.getPlanForAgency(agency);
-  const pendingInvitesCount = await prisma.invitation.count({
-    where: {
-      agencyId: agency.id,
-      acceptedAt: null,
-      expiresAt: { gt: new Date() },
-    },
-  });
-
-  if (plan?.userLimit && agency._count.users + pendingInvitesCount >= plan.userLimit) {
+  const quota = await QuotaService.checkUserQuota(agency.id);
+  if (!quota.allowed) {
     return NextResponse.json(
-      { error: "User limit reached for current plan" },
-      { status: 403 }
+      { error: quota.reason ?? "User limit reached for current plan" },
+      { status: quota.status, headers: quota.headers }
     );
   }
 
   try {
-    const body = (await request.json()) as {
-      email: string;
-      role: "ADMIN" | "MEMBER";
-    };
+    const body = inviteSchema.parse(await request.json());
 
     const invitation = await InvitationService.create({
       email: body.email,
@@ -98,8 +86,22 @@ export async function POST(request: NextRequest) {
       html: `<p>You have been invited to SuperAdverts. <a href="${inviteUrl}">Accept invitation</a>.</p>`,
     });
 
-    return NextResponse.json(invitation, { status: 201 });
+    const safeInvitation = {
+      id: invitation.id,
+      email: invitation.email,
+      role: invitation.role,
+      agencyId: invitation.agencyId,
+      invitedById: invitation.invitedById,
+      expiresAt: invitation.expiresAt,
+      acceptedAt: invitation.acceptedAt,
+      createdAt: invitation.createdAt,
+    };
+
+    return NextResponse.json(safeInvitation, { status: 201, headers: quota.headers });
   } catch (error) {
+    if (error instanceof z.ZodError) {
+      return NextResponse.json({ error: "Invalid invitation payload" }, { status: 400 });
+    }
     console.error("Failed to create invitation:", error);
     return NextResponse.json({ error: "Failed to invite user" }, { status: 400 });
   }

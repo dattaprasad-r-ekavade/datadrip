@@ -1,7 +1,27 @@
 import { NextRequest, NextResponse } from "next/server";
 import { InvitationService } from "@/lib/services/invitations";
+import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
+
+const INVITE_ACCEPT_LIMIT = 10;
+const INVITE_ACCEPT_WINDOW_MS = 15 * 60 * 1000;
 
 export async function POST(request: NextRequest) {
+  const clientIp = getClientIp(request);
+  const rateCheck = checkRateLimit(
+    `invite:accept:${clientIp}`,
+    INVITE_ACCEPT_LIMIT,
+    INVITE_ACCEPT_WINDOW_MS
+  );
+  if (!rateCheck.allowed) {
+    return NextResponse.json(
+      { error: "Too many attempts. Please try again later." },
+      {
+        status: 429,
+        headers: { "Retry-After": String(rateCheck.retryAfterSeconds) },
+      }
+    );
+  }
+
   try {
     const body = (await request.json()) as {
       token?: string;

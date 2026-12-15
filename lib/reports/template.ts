@@ -11,8 +11,17 @@ interface ReportTemplateInput {
   periodStart: Date;
   periodEnd: Date;
   summary: string;
+  title?: string;
   metrics: ReportMetric[];
 }
+
+export const escapeHtml = (value: string): string =>
+  value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 
 const formatDate = (date: Date) =>
   new Intl.DateTimeFormat("en-IN", { dateStyle: "medium" }).format(date);
@@ -25,17 +34,22 @@ export const renderReportHtml = ({
   periodStart,
   periodEnd,
   summary,
+  title,
   metrics,
 }: ReportTemplateInput) => {
+  const safeClientName = escapeHtml(clientName);
+  const safeSummary = escapeHtml(summary);
+  const safeTitle = escapeHtml(title ?? "Weekly performance report");
+
   const rows = metrics
     .map(
       (metric) => `
         <tr>
-          <td>${metric.platform}</td>
-          <td>${formatCurrency(metric.spend)}</td>
-          <td>${metric.impressions}</td>
-          <td>${metric.clicks}</td>
-          <td>${metric.conversions}</td>
+          <td>${escapeHtml(metric.platform)}</td>
+          <td>${escapeHtml(formatCurrency(metric.spend))}</td>
+          <td>${Number(metric.impressions)}</td>
+          <td>${Number(metric.clicks)}</td>
+          <td>${Number(metric.conversions)}</td>
         </tr>
       `
     )
@@ -44,6 +58,7 @@ export const renderReportHtml = ({
   return `
     <html>
       <head>
+        <meta charset="utf-8" />
         <style>
           body { font-family: Arial, sans-serif; color: #111827; }
           .container { max-width: 640px; margin: 0 auto; padding: 24px; }
@@ -56,9 +71,9 @@ export const renderReportHtml = ({
       </head>
       <body>
         <div class="container">
-          <h1>Weekly performance report: ${clientName}</h1>
-          <p>${formatDate(periodStart)} – ${formatDate(periodEnd)}</p>
-          <p>${summary}</p>
+          <h1>${safeTitle}: ${safeClientName}</h1>
+          <p>${escapeHtml(formatDate(periodStart))} – ${escapeHtml(formatDate(periodEnd))}</p>
+          <p>${safeSummary}</p>
           <table>
             <thead>
               <tr>
@@ -71,6 +86,11 @@ export const renderReportHtml = ({
             </thead>
             <tbody>${rows}</tbody>
           </table>
+          ${
+            metrics.length > 1
+              ? `<p style="font-size: 12px; color: #6b7280; margin-top: 12px;">Note: Google Ads and Meta Ads conversions are attributed independently by each platform and are not deduplicated across channels.</p>`
+              : ""
+          }
         </div>
       </body>
     </html>

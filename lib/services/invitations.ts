@@ -33,6 +33,16 @@ export class InvitationService {
   static async listByAgency(agencyId: string) {
     return prisma.invitation.findMany({
       where: { agencyId },
+      select: {
+        id: true,
+        email: true,
+        role: true,
+        agencyId: true,
+        invitedById: true,
+        expiresAt: true,
+        acceptedAt: true,
+        createdAt: true,
+      },
       orderBy: { createdAt: "desc" },
     });
   }

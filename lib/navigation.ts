@@ -5,6 +5,8 @@ import {
   CreditCard,
   Home,
   LineChart,
+  Plug,
+  Search,
   Settings,
   ShieldCheck,
   Target,
@@ -36,10 +38,15 @@ export const mainNavigation: NavItem[] = [
     icon: Users,
   },
   {
+    title: "Keywords",
+    href: "/dashboard/keywords",
+    icon: Search,
+    badge: "New",
+  },
+  {
     title: "Competitors",
     href: "/dashboard/competitors",
     icon: Target,
-    badge: "New",
   },
   {
     title: "Reports",
@@ -50,6 +57,12 @@ export const mainNavigation: NavItem[] = [
     title: "AI Insights",
     href: "/dashboard/insights",
     icon: Bot,
+  },
+  {
+    title: "MCP Hub",
+    href: "/dashboard/mcp",
+    icon: Plug,
+    badge: "Beta",
   },
   {
     title: "Team",

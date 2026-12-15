@@ -210,6 +210,17 @@ npm run dev
 
 ---
 
+## Production Auth & Cron Environment Notes
+
+Per Auth.js v5 deployment guidance, configure these variables in production (and local `next start` tests):
+
+- `AUTH_URL` — Set to the canonical app origin (for example `https://app.yourdomain.com` or `http://localhost:3000` when testing `next start` locally) to avoid `UntrustedHost` errors.
+- `AUTH_TRUST_HOST=true` — Set when deploying behind a reverse proxy or managed platform that terminates TLS and sets forwarded host headers.
+- `CRON_SECRET` — Required on all `/api/cron/*` endpoints; must be a high-entropy secret of at least 16 characters (sent via `Authorization: Bearer <CRON_SECRET>`).
+- Never run `prisma/seed.ts` in production (`NODE_ENV=production` is blocked in code to prevent seeding demo accounts).
+
+---
+
 ## Next Steps
 
 Once setup is complete:

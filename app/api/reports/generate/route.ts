@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { ReportService } from "@/lib/services/report";
+import { canPerformAction } from "@/lib/auth/rbac";
+import { buildRateLimitHeaders, checkPolicyRateLimit } from "@/lib/security/rate-limit";
 
 export async function POST(request: NextRequest) {
   const session = await auth();
@@ -30,11 +32,25 @@ export async function POST(request: NextRequest) {
 
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
-    select: { agencyId: true, isSuperAdmin: true },
+    select: { agencyId: true, isSuperAdmin: true, role: true },
   });
 
-  if (!user?.isSuperAdmin && user?.agencyId !== client.agencyId) {
+  if (!canPerformAction(user, "report:generate", client.agencyId)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const rate = checkPolicyRateLimit({
+    scope: "agency",
+    identifier: client.agencyId,
+    endpoint: "reports:generate",
+    limit: 30,
+    windowMs: 10 * 60 * 1000,
+  });
+  if (!rate.allowed) {
+    return NextResponse.json(
+      { error: "Too many report generation requests. Please try again shortly." },
+      { status: 429, headers: buildRateLimitHeaders(rate, 30) }
+    );
   }
 
   try {

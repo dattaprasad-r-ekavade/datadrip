@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { ClientService, CreateClientInput } from "@/lib/services/client";
-import { PricingService } from "@/lib/services/pricing";
+import { QuotaService } from "@/lib/services/quotas";
+import { canPerformAction } from "@/lib/auth/rbac";
 
 export async function POST(request: NextRequest) {
   try {
@@ -12,14 +13,17 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // Get user's agency
     const user = await prisma.user.findUnique({
       where: { id: session.user.id },
-      select: { agencyId: true, isSuperAdmin: true },
+      select: { agencyId: true, isSuperAdmin: true, role: true },
     });
 
     if (!user?.agencyId && !user?.isSuperAdmin) {
       return NextResponse.json({ error: "No agency found" }, { status: 400 });
+    }
+
+    if (!canPerformAction(user, "client:create")) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     const body: CreateClientInput = await request.json();
@@ -29,28 +33,30 @@ export async function POST(request: NextRequest) {
       body.agencyId = user.agencyId!;
     }
 
+    let quotaHeaders: Record<string, string> | undefined;
     if (body.agencyId) {
       const agency = await prisma.agency.findUnique({
         where: { id: body.agencyId },
-        select: { id: true, plan: true, _count: { select: { clients: true } } },
+        select: { id: true },
       });
 
       if (!agency) {
         return NextResponse.json({ error: "Agency not found" }, { status: 404 });
       }
 
-      const plan = await PricingService.getPlanForAgency(agency);
-      if (plan?.clientLimit && agency._count.clients >= plan.clientLimit) {
+      const quota = await QuotaService.checkClientQuota(body.agencyId);
+      quotaHeaders = quota.headers;
+      if (!quota.allowed) {
         return NextResponse.json(
-          { error: "Client limit reached for current plan" },
-          { status: 403 }
+          { error: quota.reason ?? "Client limit reached for current plan" },
+          { status: quota.status, headers: quota.headers }
         );
       }
     }
 
     const client = await ClientService.create(body);
 
-    return NextResponse.json(client, { status: 201 });
+    return NextResponse.json(client, { status: 201, headers: quotaHeaders });
   } catch (error) {
     console.error("Error creating client:", error);
     return NextResponse.json(
@@ -68,7 +74,6 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // Get user's agency
     const user = await prisma.user.findUnique({
       where: { id: session.user.id },
       select: { agencyId: true, isSuperAdmin: true },

@@ -1,6 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
+import { canPerformAction } from "@/lib/auth/rbac";
+
+const updateTeamRoleSchema = z.object({
+  userId: z.string().min(1, "User ID is required"),
+  role: z.enum(["ADMIN", "MEMBER"]),
+});
 
 export async function GET() {
   const session = await auth();
@@ -37,21 +44,29 @@ export async function PATCH(request: NextRequest) {
     select: { agencyId: true, role: true, isSuperAdmin: true },
   });
 
-  if (!currentUser?.agencyId) {
+  if (!currentUser?.agencyId && !currentUser?.isSuperAdmin) {
     return NextResponse.json({ error: "No agency found" }, { status: 400 });
   }
 
-  if (!currentUser.isSuperAdmin && currentUser.role === "MEMBER") {
+  if (!canPerformAction(currentUser, "team:manage")) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const body = (await request.json()) as { userId?: string; role?: "ADMIN" | "MEMBER" };
-  if (!body.userId || !body.role) {
-    return NextResponse.json({ error: "User ID and role required" }, { status: 400 });
+  let parsed: z.infer<typeof updateTeamRoleSchema>;
+  try {
+    parsed = updateTeamRoleSchema.parse(await request.json());
+  } catch (error) {
+    if (error instanceof z.ZodError) {
+      return NextResponse.json(
+        { error: "Role must be ADMIN or MEMBER", details: error.flatten() },
+        { status: 400 }
+      );
+    }
+    return NextResponse.json({ error: "Invalid request body" }, { status: 400 });
   }
 
   const targetUser = await prisma.user.findUnique({
-    where: { id: body.userId },
+    where: { id: parsed.userId },
     select: { id: true, agencyId: true, isSuperAdmin: true },
   });
 
@@ -59,19 +74,26 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ error: "User not found" }, { status: 404 });
   }
 
-  // Non-super-admin users can only update team members inside their own agency.
   if (!currentUser.isSuperAdmin && targetUser.agencyId !== currentUser.agencyId) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  // Never allow changing role for super-admin accounts through agency-level endpoint.
   if (targetUser.isSuperAdmin) {
     return NextResponse.json({ error: "Cannot modify super admin role here" }, { status: 403 });
   }
 
   const updated = await prisma.user.update({
-    where: { id: body.userId },
-    data: { role: body.role },
+    where: { id: parsed.userId },
+    data: { role: parsed.role },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      role: true,
+      agencyId: true,
+      createdAt: true,
+      updatedAt: true,
+    },
   });
 
   return NextResponse.json(updated);

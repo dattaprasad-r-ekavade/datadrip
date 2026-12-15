@@ -1,9 +1,3 @@
-/*
-  Warnings:
-
-  - Added the required column `tier` to the `PricingPlan` table without a default value. This is not possible if the table is not empty.
-
-*/
 -- CreateTable
 CREATE TABLE "Invitation" (
     "id" TEXT NOT NULL PRIMARY KEY,
@@ -39,7 +33,16 @@ CREATE TABLE "new_PricingPlan" (
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" DATETIME NOT NULL
 );
-INSERT INTO "new_PricingPlan" ("aiCredits", "clientLimit", "createdAt", "description", "features", "id", "isActive", "name", "priceMonthly", "priceYearly", "updatedAt", "userLimit") SELECT "aiCredits", "clientLimit", "createdAt", "description", "features", "id", "isActive", "name", "priceMonthly", "priceYearly", "updatedAt", "userLimit" FROM "PricingPlan";
+INSERT INTO "new_PricingPlan" ("aiCredits", "clientLimit", "createdAt", "description", "features", "id", "isActive", "name", "priceMonthly", "priceYearly", "tier", "updatedAt", "userLimit")
+SELECT "aiCredits", "clientLimit", "createdAt", "description", "features", "id", "isActive", "name", "priceMonthly", "priceYearly",
+  CASE
+    WHEN UPPER(TRIM("name")) LIKE '%ENTERPRISE%' THEN 'ENTERPRISE'
+    WHEN UPPER(TRIM("name")) LIKE '%SCALE%' THEN 'SCALE'
+    WHEN UPPER(TRIM("name")) LIKE '%GROWTH%' OR UPPER(TRIM("name")) LIKE '%AGENCY%' OR UPPER(TRIM("name")) LIKE '%PRO%' THEN 'GROWTH'
+    ELSE 'STARTER'
+  END,
+  "updatedAt", "userLimit"
+FROM "PricingPlan";
 DROP TABLE "PricingPlan";
 ALTER TABLE "new_PricingPlan" RENAME TO "PricingPlan";
 CREATE UNIQUE INDEX "PricingPlan_tier_key" ON "PricingPlan"("tier");

@@ -41,8 +41,32 @@ export class ClientService {
             timezone: true,
           },
         },
-        metaAccount: true,
-        googleAccount: true,
+        metaAccount: {
+          select: {
+            id: true,
+            accountId: true,
+            tokenExpiry: true,
+            timezone: true,
+            lastSyncAt: true,
+            lastSyncStatus: true,
+            lastSyncError: true,
+            createdAt: true,
+            updatedAt: true,
+          },
+        },
+        googleAccount: {
+          select: {
+            id: true,
+            customerId: true,
+            tokenExpiry: true,
+            timezone: true,
+            lastSyncAt: true,
+            lastSyncStatus: true,
+            lastSyncError: true,
+            createdAt: true,
+            updatedAt: true,
+          },
+        },
         _count: {
           select: {
             reports: true,
@@ -75,12 +99,18 @@ export class ClientService {
           select: {
             id: true,
             accountId: true,
+            lastSyncAt: true,
+            lastSyncStatus: true,
+            lastSyncError: true,
           },
         },
         googleAccount: {
           select: {
             id: true,
             customerId: true,
+            lastSyncAt: true,
+            lastSyncStatus: true,
+            lastSyncError: true,
           },
         },
         _count: {

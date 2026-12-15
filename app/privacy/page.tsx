@@ -76,19 +76,18 @@ export default function PrivacyPage() {
 
         <h2>4. Data from Meta and Google</h2>
         <ul>
-          <li>We only request permissions you grant.</li>
-          <li>Data is used to provide your reports and insights.</li>
-          <li>We do not share your ad data with other customers.</li>
-          <li>We do not use your ad data to train foundation models.</li>
-          <li>After disconnection, stored ad data is deleted within 30 days.</li>
+          <li>We only request permissions you grant (defaulting to read-only reporting scopes such as Meta <code>ads_read</code> and Google Ads reporting access, or authorized CSV/Sheets exports).</li>
+          <li>Data is used strictly to generate your agency&apos;s analytics, reports, and requested AI workflows.</li>
+          <li>We do not share your ad data with other agencies or train foundation models on it.</li>
+          <li>After disconnecting a client account, you may trigger an immediate purge or schedule automatic deletion within 30 days via your agency workspace.</li>
         </ul>
 
-        <h2>5. Data Retention</h2>
+        <h2>5. Sub-Processors &amp; Data Retention</h2>
         <ul>
-          <li>Account data: retained while account is active; deleted within 30 days after closure.</li>
-          <li>Ad account data: retained during connection; deleted within 30 days after disconnect.</li>
-          <li>Encrypted backups: retained up to 90 days before automatic purge.</li>
-          <li>Billing/tax records: retained as required by applicable law.</li>
+          <li>Sub-processors: managed Next.js hosting (Vercel), managed libSQL database (Turso), configured email delivery (SMTP/SES), optional configured AI inference providers (OpenAI, Anthropic, or Google Gemini) only when AI workflows are invoked, and Razorpay for self-service INR billing when enabled.</li>
+          <li>Account data: retained while active; eligible for erasure within 30 days after account closure.</li>
+          <li>Client ad metrics &amp; tokens: OAuth tokens are removed immediately upon disconnect; synced campaign metrics can be purged immediately or scheduled for deletion within 30 days.</li>
+          <li>Billing &amp; GST tax records: retained for statutory periods required under Indian GST and accounting law.</li>
         </ul>
 
         <h2>6. Data Security</h2>
@@ -106,8 +105,8 @@ export default function PrivacyPage() {
           <li>Correct inaccurate information</li>
           <li>Request deletion (subject to legal obligations)</li>
           <li>Withdraw consent where applicable</li>
-          <li>Export data in a portable format</li>
-          <li>Disconnect Meta/Google accounts at any time</li>
+          <li>Export client workspace data in portable JSON format via the agency workspace</li>
+          <li>Disconnect Meta/Google accounts or trigger immediate/30-day data erasure at any time</li>
         </ul>
         <p>To exercise these rights, contact us at support@superadverts.in.</p>
 

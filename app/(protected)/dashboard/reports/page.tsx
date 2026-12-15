@@ -68,18 +68,19 @@ export default function ReportsPage() {
         body: JSON.stringify({ clientId: selectedClient }),
       });
       if (!response.ok) {
-        throw new Error("Failed to generate report");
+        const errorPayload = (await response.json().catch(() => ({}))) as { error?: string };
+        throw new Error(errorPayload.error || "Failed to generate report");
       }
       toast({
         title: "Report generated",
         description: "A new report has been generated.",
       });
-      const data = await response.json();
+      const data = (await response.json()) as ReportRow;
       setReports((prev) => [data, ...prev]);
-    } catch {
+    } catch (error) {
       toast({
         title: "Error",
-        description: "Failed to generate report.",
+        description: error instanceof Error ? error.message : "Failed to generate report.",
         variant: "destructive",
       });
     } finally {
@@ -143,7 +144,7 @@ export default function ReportsPage() {
                 >
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="text-sm font-semibold">{report.client.name}</p>
+                      <p className="text-sm font-semibold">{report.client?.name ?? "Client"}</p>
                       <p className="text-sm text-muted-foreground">{report.summary}</p>
                     </div>
                     <div className="text-right text-xs text-muted-foreground">

@@ -15,6 +15,7 @@ const envSchema = z.object({
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
   GOOGLE_REDIRECT_URI: z.string().url("GOOGLE_REDIRECT_URI must be a valid URL").optional(),
+  GOOGLE_ADS_API_VERSION: z.string().min(1, "GOOGLE_ADS_API_VERSION is required"),
   GOOGLE_ADS_DEVELOPER_TOKEN: z.string().optional(),
   CRON_SECRET: z.string().optional(),
 });
@@ -28,17 +29,18 @@ const parsed = envSchema.safeParse({
   META_APP_ID: process.env.META_APP_ID,
   META_APP_SECRET: process.env.META_APP_SECRET,
   META_REDIRECT_URI: process.env.META_REDIRECT_URI,
-  META_API_VERSION: process.env.META_API_VERSION ?? "v19.0",
-  META_SCOPES: process.env.META_SCOPES ?? "ads_read,ads_management,business_management",
+  META_API_VERSION: process.env.META_API_VERSION ?? "v22.0",
+  META_SCOPES: process.env.META_SCOPES ?? "ads_read",
   GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
   GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET,
   GOOGLE_REDIRECT_URI: process.env.GOOGLE_REDIRECT_URI,
+  GOOGLE_ADS_API_VERSION: process.env.GOOGLE_ADS_API_VERSION ?? "v25",
   GOOGLE_ADS_DEVELOPER_TOKEN: process.env.GOOGLE_ADS_DEVELOPER_TOKEN,
   CRON_SECRET: process.env.CRON_SECRET,
 });
 
 if (!parsed.success) {
-  console.error("? Invalid environment variables", parsed.error.flatten().fieldErrors);
+  console.error("Invalid environment variables", parsed.error.flatten().fieldErrors);
   throw new Error("Environment validation failed");
 }
 

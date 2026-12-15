@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { ClientService, UpdateClientInput } from "@/lib/services/client";
+import { canPerformAction } from "@/lib/auth/rbac";
 
 interface RouteParams {
   params: Promise<{
@@ -24,7 +25,6 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: "Client not found" }, { status: 404 });
     }
 
-    // Check if user has access to this client's agency
     const user = await prisma.user.findUnique({
       where: { id: session.user.id },
       select: { agencyId: true, isSuperAdmin: true },
@@ -53,20 +53,18 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // Get the client first to check agency access
     const existingClient = await ClientService.getById(id);
 
     if (!existingClient) {
       return NextResponse.json({ error: "Client not found" }, { status: 404 });
     }
 
-    // Check if user has access to this client's agency
     const user = await prisma.user.findUnique({
       where: { id: session.user.id },
-      select: { agencyId: true, isSuperAdmin: true },
+      select: { agencyId: true, isSuperAdmin: true, role: true },
     });
 
-    if (!user?.isSuperAdmin && user?.agencyId !== existingClient.agencyId) {
+    if (!canPerformAction(user, "client:update", existingClient.agencyId)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
@@ -92,20 +90,18 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // Get the client first to check agency access
     const existingClient = await ClientService.getById(id);
 
     if (!existingClient) {
       return NextResponse.json({ error: "Client not found" }, { status: 404 });
     }
 
-    // Check if user has access to this client's agency
     const user = await prisma.user.findUnique({
       where: { id: session.user.id },
-      select: { agencyId: true, isSuperAdmin: true },
+      select: { agencyId: true, isSuperAdmin: true, role: true },
     });
 
-    if (!user?.isSuperAdmin && user?.agencyId !== existingClient.agencyId) {
+    if (!canPerformAction(user, "client:delete", existingClient.agencyId)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 

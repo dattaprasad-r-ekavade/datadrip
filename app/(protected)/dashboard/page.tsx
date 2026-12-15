@@ -43,7 +43,7 @@ export default async function DashboardPage() {
     );
   }
 
-  const [summary, topCampaigns, recentInsights, clientCount] = await Promise.all([
+  const [summary, topCampaigns, recentInsights, insightCount, clientCount] = await Promise.all([
     AnalyticsService.getAgencySummary(agency.id, 7),
     AnalyticsService.getTopCampaigns(agency.id, 7, 5),
     prisma.insight.findMany({
@@ -51,6 +51,7 @@ export default async function DashboardPage() {
       orderBy: { createdAt: "desc" },
       take: 5,
     }),
+    prisma.insight.count({ where: { client: { agencyId: agency.id } } }),
     prisma.client.count({ where: { agencyId: agency.id } }),
   ]);
 
@@ -82,7 +83,7 @@ export default async function DashboardPage() {
     {
       title: "Conversions",
       value: formatCompact(summary.conversions),
-      change: summary.cpa ? `CPA ${formatCurrency(summary.cpa)}` : "CPA N/A",
+      change: summary.cpa !== null ? `CPA ${formatCurrency(summary.cpa)}` : "CPA N/A",
       trend: "up",
       icon: ShoppingCart,
       color: "text-orange-500",
@@ -90,9 +91,13 @@ export default async function DashboardPage() {
   ];
 
   const quickStats = [
-    { label: "Active Clients", value: clientCount || 3, icon: Users },
-    { label: "Avg. ROAS", value: `${(summary.roas ?? 0).toFixed(2)}x`, icon: TrendingUp },
-    { label: "AI Insights", value: recentInsights.length || 6, icon: Bot },
+    { label: "Active Clients", value: clientCount, icon: Users },
+    {
+      label: "Period ROAS",
+      value: summary.roas !== null ? `${summary.roas.toFixed(2)}x` : "Unavailable",
+      icon: TrendingUp,
+    },
+    { label: "AI Insights", value: insightCount, icon: Bot },
   ];
 
   return (
@@ -102,7 +107,7 @@ export default async function DashboardPage() {
         <div>
           <h1 className="text-2xl font-bold">Welcome back, {session.user.name || "there"}!</h1>
           <p className="text-muted-foreground">
-            Here&apos;s what&apos;s happening with your campaigns today.
+            Here&apos;s what&apos;s happening with your campaigns over the last 7 days.
           </p>
         </div>
         <Button asChild>
@@ -111,6 +116,35 @@ export default async function DashboardPage() {
             <ArrowRight className="ml-2 h-4 w-4" />
           </Link>
         </Button>
+      </div>
+
+      {/* Sync Freshness Banner */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 bg-muted/40 px-4 py-2 text-xs text-muted-foreground">
+        <span>
+          Complete period ({summary.freshness.period.timezone}):{" "}
+          <strong className="text-foreground">
+            {summary.freshness.period.since} to {summary.freshness.period.until}
+          </strong>{" "}
+          · Last synced:{" "}
+          <strong className="text-foreground">
+            {summary.freshness.lastSyncedAt
+              ? new Date(summary.freshness.lastSyncedAt).toLocaleString("en-IN")
+              : "Never"}
+          </strong>
+        </span>
+        {(summary.freshness.failedAccountCount > 0 || summary.freshness.staleAccountCount > 0) && (
+          <span className="font-medium text-amber-600">
+            {summary.freshness.failedAccountCount > 0
+              ? `${summary.freshness.failedAccountCount} failed sync(s)`
+              : ""}
+            {summary.freshness.failedAccountCount > 0 && summary.freshness.staleAccountCount > 0
+              ? " · "
+              : ""}
+            {summary.freshness.staleAccountCount > 0
+              ? `${summary.freshness.staleAccountCount} stale account(s)`
+              : ""}
+          </span>
+        )}
       </div>
 
       {/* Main Metrics */}
@@ -128,7 +162,9 @@ export default async function DashboardPage() {
             <CardContent>
               <div className="text-2xl font-bold">{metric.value}</div>
               <div className="flex items-center gap-1 text-sm">
-                <ArrowUp className={`h-4 w-4 ${metric.trend === "up" ? "text-green-500" : "text-red-500"}`} />
+                <ArrowUp
+                  className={`h-4 w-4 ${metric.trend === "up" ? "text-green-500" : "text-red-500"}`}
+                />
                 <span className={metric.trend === "up" ? "text-green-500" : "text-red-500"}>
                   {metric.change}
                 </span>
@@ -159,9 +195,7 @@ export default async function DashboardPage() {
               ))}
             </div>
             <Button variant="outline" size="sm" asChild>
-              <Link href="/dashboard/clients">
-                Manage Clients
-              </Link>
+              <Link href="/dashboard/clients">Manage Clients</Link>
             </Button>
           </div>
         </CardContent>
@@ -178,7 +212,7 @@ export default async function DashboardPage() {
                 AI Insights
               </CardTitle>
               <CardDescription>
-                AI-powered recommendations for your campaigns
+                AI-powered recommendations grounded in synced campaign data
               </CardDescription>
             </div>
             <Button variant="ghost" size="sm" asChild>
@@ -187,40 +221,28 @@ export default async function DashboardPage() {
           </CardHeader>
           <CardContent className="space-y-3">
             {recentInsights.length === 0 ? (
-              <>
-                {/* Mock insights for demo */}
-                {[
-                  { type: "OPTIMIZATION", impact: 85, text: "Increase budget on top performer by 25%" },
-                  { type: "ALERT", impact: 72, text: "CTR dropped 15% - refresh creatives" },
-                  { type: "OPPORTUNITY", impact: 68, text: "New audience segment identified" },
-                ].map((insight, i) => (
-                  <div key={i} className="flex items-center gap-4 rounded-lg border p-3">
-                    <div className={cn(
-                      "flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold",
-                      insight.impact >= 80 ? "bg-green-100 text-green-700" :
-                      insight.impact >= 60 ? "bg-amber-100 text-amber-700" :
-                      "bg-blue-100 text-blue-700"
-                    )}>
-                      {insight.impact}
-                    </div>
-                    <div className="flex-1">
-                      <div className="font-medium">{insight.text}</div>
-                      <div className="text-xs text-muted-foreground">
-                        {insight.type.replace(/_/g, " ")} · Impact Score: {insight.impact}
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </>
+              <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+                <p>No AI insights generated yet.</p>
+                <p className="mt-1">
+                  Sync a client&apos;s ad metrics, then generate insights from the Insights page.
+                </p>
+                <Button variant="outline" size="sm" className="mt-4" asChild>
+                  <Link href="/dashboard/insights">Go to Insights</Link>
+                </Button>
+              </div>
             ) : (
               recentInsights.slice(0, 3).map((insight) => (
                 <div key={insight.id} className="flex items-center gap-4 rounded-lg border p-3">
-                  <div className={cn(
-                    "flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold",
-                    insight.impactScore >= 80 ? "bg-green-100 text-green-700" :
-                    insight.impactScore >= 60 ? "bg-amber-100 text-amber-700" :
-                    "bg-blue-100 text-blue-700"
-                  )}>
+                  <div
+                    className={cn(
+                      "flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold",
+                      insight.impactScore >= 80
+                        ? "bg-green-100 text-green-700"
+                        : insight.impactScore >= 60
+                          ? "bg-amber-100 text-amber-700"
+                          : "bg-blue-100 text-blue-700"
+                    )}
+                  >
                     {insight.impactScore}
                   </div>
                   <div className="flex-1">
@@ -240,9 +262,7 @@ export default async function DashboardPage() {
           <CardHeader className="flex flex-row items-center justify-between">
             <div>
               <CardTitle>Top Campaigns</CardTitle>
-              <CardDescription>
-                Best performing campaigns this week
-              </CardDescription>
+              <CardDescription>Highest-spend campaigns over the last 7 days</CardDescription>
             </div>
             <Button variant="ghost" size="sm" asChild>
               <Link href="/dashboard/analytics">View All</Link>
@@ -250,48 +270,38 @@ export default async function DashboardPage() {
           </CardHeader>
           <CardContent className="space-y-3">
             {topCampaigns.length === 0 ? (
-              <>
-                {/* Mock campaigns for demo */}
-                {[
-                  { name: "Brand Awareness", platform: "GOOGLE", spend: 15200, roas: 4.2 },
-                  { name: "Retargeting", platform: "META", spend: 12400, roas: 5.1 },
-                  { name: "Lead Gen", platform: "GOOGLE", spend: 9800, roas: 3.8 },
-                ].map((campaign, i) => (
-                  <div key={i} className="flex items-center justify-between rounded-lg border p-3">
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
-                        {i + 1}
-                      </div>
-                      <div>
-                        <div className="font-medium">{campaign.name}</div>
-                        <div className="text-xs text-muted-foreground">
-                          {campaign.platform} · {formatCurrency(campaign.spend)}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <div className="font-bold text-green-600">{campaign.roas}x</div>
-                      <div className="text-xs text-muted-foreground">ROAS</div>
-                    </div>
-                  </div>
-                ))}
-              </>
+              <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+                <p>No campaign metrics synced yet.</p>
+                <p className="mt-1">
+                  Add a client and connect an ad account or import metrics to see live performance.
+                </p>
+                <Button variant="outline" size="sm" className="mt-4" asChild>
+                  <Link href="/dashboard/clients">Connect Clients</Link>
+                </Button>
+              </div>
             ) : (
               topCampaigns.slice(0, 3).map((campaign, i) => (
-                <div key={campaign.campaignId} className="flex items-center justify-between rounded-lg border p-3">
+                <div
+                  key={`${campaign.platform}-${campaign.campaignId}`}
+                  className="flex items-center justify-between rounded-lg border p-3"
+                >
                   <div className="flex items-center gap-3">
                     <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">
                       {i + 1}
                     </div>
                     <div>
-                      <div className="font-medium">Campaign {campaign.campaignId}</div>
+                      <div className="font-medium">
+                        {campaign.campaignName || `Campaign ${campaign.campaignId}`}
+                      </div>
                       <div className="text-xs text-muted-foreground">
                         {campaign.platform} · {formatCurrency(campaign.spend)}
                       </div>
                     </div>
                   </div>
                   <div className="text-right">
-                    <div className="font-bold text-green-600">{(campaign.roas || 0).toFixed(1)}x</div>
+                    <div className="font-bold text-green-600">
+                      {campaign.roas !== null ? `${campaign.roas.toFixed(2)}x` : "N/A"}
+                    </div>
                     <div className="text-xs text-muted-foreground">ROAS</div>
                   </div>
                 </div>

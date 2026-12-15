@@ -70,86 +70,120 @@ model User {
 }
 
 model Agency {
-  id        String   @id @default(cuid())
-  name      String
-  timezone  String   @default("Asia/Kolkata")
-  plan      PlanTier @default(STARTER)
-  aiEnabled Boolean  @default(true)
-  users     User[]
-  clients   Client[]
-  invitations Invitation[]
-  settings  Json?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id                     String                  @id @default(cuid())
+  name                   String
+  timezone               String                  @default("Asia/Kolkata")
+  plan                   PlanTier                @default(STARTER)
+  aiEnabled              Boolean                 @default(true)
+  brandLogoUrl           String?
+  brandColor             String?
+  billingStatus          String                  @default("PILOT_MANUAL")
+  razorpayCustomerId     String?
+  razorpaySubscriptionId String?
+  monthlyCogsAlertInr    Decimal?
+  users                  User[]
+  clients                Client[]
+  invitations            Invitation[]
+  providerAuthorizations ProviderAuthorization[]
+  adAccountLinks         AdAccountLink[]
+  usageEvents            UsageEvent[]
+  billingInvoices        BillingInvoice[]
+  quotaOverride          QuotaOverride?
+  settings               Json?
+  createdAt              DateTime                @default(now())
+  updatedAt              DateTime                @updatedAt
 }
 
 model Client {
-  id            String           @id @default(cuid())
-  agencyId      String
-  agency        Agency           @relation(fields: [agencyId], references: [id], onDelete: Cascade)
-  name          String
-  metaAccount   MetaAccount?
-  googleAccount GoogleAccount?
-  reports       Report[]
-  insights      Insight[]
-  metrics       CampaignMetric[]
-  createdAt     DateTime         @default(now())
-  updatedAt     DateTime         @updatedAt
+  id               String           @id @default(cuid())
+  agencyId         String
+  agency           Agency           @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  name             String
+  reportRecipients String?
+  autoSendReports  Boolean          @default(false)
+  metaAccount      MetaAccount?
+  googleAccount    GoogleAccount?
+  adAccountLinks   AdAccountLink[]
+  reports          Report[]
+  reportDeliveries ReportDelivery[]
+  insights         Insight[]
+  metrics          CampaignMetric[]
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
 }
 
 model MetaAccount {
-  id           String   @id @default(cuid())
-  clientId     String   @unique
-  client       Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  accountId    String
-  accessToken  String
-  refreshToken String?
-  tokenExpiry  DateTime
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id                    String    @id @default(cuid())
+  clientId              String    @unique
+  client                Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  accountId             String
+  accessToken           String
+  refreshToken          String?
+  tokenExpiry           DateTime
+  conversionActionTypes String?
+  timezone              String?
+  lastSyncAt            DateTime?
+  lastSyncStatus        String?
+  lastSyncError         String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
 }
 
 model GoogleAccount {
-  id           String   @id @default(cuid())
-  clientId     String   @unique
-  client       Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  customerId   String
-  accessToken  String
-  refreshToken String
-  tokenExpiry  DateTime
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id             String    @id @default(cuid())
+  clientId       String    @unique
+  client         Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  customerId     String
+  accessToken    String
+  refreshToken   String
+  tokenExpiry    DateTime
+  timezone       String?
+  lastSyncAt     DateTime?
+  lastSyncStatus String?
+  lastSyncError  String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 }
 
 model CampaignMetric {
-  id          String   @id @default(cuid())
-  clientId    String
-  client      Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  platform    Platform
-  campaignId  String
-  date        DateTime
-  spend       Decimal
-  impressions Int
-  clicks      Int
-  conversions Decimal
-  roas        Decimal?
-  cpa         Decimal?
-  createdAt   DateTime @default(now())
+  id              String   @id @default(cuid())
+  clientId        String
+  client          Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  platform        Platform
+  campaignId      String
+  campaignName    String?
+  date            DateTime
+  spend           Decimal
+  impressions     Int
+  clicks          Int
+  conversions     Decimal
+  conversionValue Decimal?
+  currency        String?
+  sourceType      String    @default("API_SYNC")
+  syncedAt        DateTime? @default(now())
+  roas            Decimal?
+  cpa             Decimal?
+  createdAt       DateTime @default(now())
 
   @@unique([clientId, platform, campaignId, date])
 }
 
 model Report {
-  id          String    @id @default(cuid())
-  clientId    String
-  client      Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  periodStart DateTime
-  periodEnd   DateTime
-  channelData Json
-  summary     String
-  reportHtml  String
-  sentAt      DateTime?
-  createdAt   DateTime  @default(now())
+  id           String           @id @default(cuid())
+  clientId     String
+  client       Client           @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  periodStart  DateTime
+  periodEnd    DateTime
+  periodKey    String?
+  channelData  Json
+  summary      String
+  reportHtml   String
+  status       String           @default("DRAFT")
+  approvedById String?
+  approvedAt   DateTime?
+  sentAt       DateTime?
+  deliveries   ReportDelivery[]
+  createdAt    DateTime         @default(now())
 }
 
 model Insight {
@@ -258,4 +292,435 @@ model VerificationToken {
   expires    DateTime
 
   @@unique([identifier, token])
+}
+
+model OAuthAttempt {
+  id               String    @id @default(cuid())
+  nonce            String    @unique
+  agencyId         String
+  clientId         String
+  initiatingUserId String
+  provider         String
+  sessionBinding   String
+  returnTo         String    @default("/dashboard/clients")
+  expiresAt        DateTime
+  consumedAt       DateTime?
+  createdAt        DateTime  @default(now())
+
+  @@index([agencyId, provider])
+  @@index([expiresAt])
+}
+
+model ContactInquiry {
+  id          String   @id @default(cuid())
+  name        String
+  email       String
+  agencyName  String?
+  clientCount Int?
+  message     String
+  createdAt   DateTime @default(now())
+}
+
+model ProviderAuthorization {
+  id                   String          @id @default(cuid())
+  agencyId             String
+  agency               Agency          @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  provider             Platform
+  providerSubject      String?
+  authorizedByUserId   String
+  grantedScopes        String?
+  accessToken          String
+  refreshToken         String?
+  accessTokenExpiresAt DateTime?
+  dataAccessExpiresAt  DateTime?
+  status               String          @default("ACTIVE")
+  lastValidatedAt      DateTime?
+  lastError            String?
+  links                AdAccountLink[]
+  createdAt            DateTime        @default(now())
+  updatedAt            DateTime        @updatedAt
+
+  @@index([agencyId, provider])
+}
+
+model AdAccountLink {
+  id                String                @id @default(cuid())
+  agencyId          String
+  agency            Agency                @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  clientId          String
+  client            Client                @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  authorizationId   String
+  authorization     ProviderAuthorization @relation(fields: [authorizationId], references: [id], onDelete: Cascade)
+  provider          Platform
+  externalAccountId String
+  loginCustomerId   String?
+  accountName       String?
+  currency          String?
+  timezone          String?
+  status            String                @default("CONNECTED")
+  lastSyncAt        DateTime?
+  lastSyncStatus    String?
+  lastSyncError     String?
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+
+  @@unique([clientId, provider, externalAccountId])
+  @@index([agencyId, provider])
+}
+
+model ReportDelivery {
+  id             String    @id @default(cuid())
+  reportId       String
+  report         Report    @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  clientId       String
+  client         Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  periodKey      String
+  recipientEmail String
+  status         String    @default("PENDING")
+  attempts       Int       @default(0)
+  sentAt         DateTime?
+  error          String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([clientId, periodKey, recipientEmail])
+  @@index([reportId])
+}
+
+model UsageEvent {
+  id                String   @id @default(cuid())
+  agencyId          String
+  agency            Agency   @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  clientId          String?
+  userId            String?
+  workflowType      String
+  operationId       String?  @unique
+  reservationStatus String   @default("FINALIZED")
+  provider          String?
+  model             String?
+  inputTokens       Int      @default(0)
+  outputTokens      Int      @default(0)
+  externalApiCalls  Int      @default(0)
+  creditUnits       Int      @default(0)
+  estimatedCostInr  Decimal  @default(0)
+  durationMs        Int      @default(0)
+  cacheHit          Boolean  @default(false)
+  createdAt         DateTime @default(now())
+
+  @@index([agencyId, createdAt])
+  @@index([agencyId, workflowType, createdAt])
+}
+
+model QuotaOverride {
+  id          String   @id @default(cuid())
+  agencyId    String   @unique
+  agency      Agency   @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  clientLimit Int?
+  userLimit   Int?
+  aiCredits   Int?
+  reportLimit Int?
+  syncLimit   Int?
+  reason      String?
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+}
+
+model ResponseCache {
+  id           String   @id @default(cuid())
+  cacheKey     String   @unique
+  agencyId     String?
+  clientId     String?
+  workflowType String
+  fingerprint  String?
+  payload      Json
+  hitCount     Int      @default(0)
+  expiresAt    DateTime
+  createdAt    DateTime @default(now())
+
+  @@index([expiresAt])
+  @@index([agencyId, clientId, expiresAt])
+}
+
+model BillingInvoice {
+  id                String    @id @default(cuid())
+  agencyId          String
+  agency            Agency    @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  invoiceNumber     String    @unique
+  planTier          PlanTier
+  amountInr         Decimal
+  gstAmountInr      Decimal   @default(0)
+  totalInr          Decimal
+  currency          String    @default("INR")
+  status            String    @default("OPEN")
+  providerOrderId   String?
+  providerPaymentId String?
+  issuedAt          DateTime  @default(now())
+  paidAt            DateTime?
+  createdAt         DateTime  @default(now())
+
+  @@index([agencyId, issuedAt])
+}
+
+model BackgroundJob {
+  id             String    @id @default(cuid())
+  agencyId       String?
+  clientId       String?
+  jobType        String
+  idempotencyKey String?   @unique
+  providerKey    String?
+  status         String    @default("QUEUED")
+  leaseToken     String?
+  grantId        String?
+  reservationId  String?
+  payload        Json
+  result         Json?
+  attempts       Int       @default(0)
+  maxAttempts    Int       @default(3)
+  runAfter       DateTime  @default(now())
+  startedAt      DateTime?
+  completedAt    DateTime?
+  lastError      String?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([status, runAfter])
+  @@index([agencyId, jobType, status])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  agencyId   String?
+  userId     String?
+  action     String
+  entityType String
+  entityId   String?
+  metadata   Json?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  @@index([agencyId, createdAt])
+  @@index([action, createdAt])
+}
+
+model BrandVoiceProfile {
+  id              String        @id @default(cuid())
+  agencyId        String
+  clientId        String        @unique
+  offer           String
+  targetAudience  String
+  tone            String        @default("Professional & Direct")
+  landingPageUrl  String?
+  prohibitedTerms String?
+  approvedClaims  String?
+  drafts          AdCopyDraft[]
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([agencyId])
+}
+
+model AdCopyDraft {
+  id                 String             @id @default(cuid())
+  agencyId           String
+  clientId           String
+  brandVoiceId       String?
+  brandVoice         BrandVoiceProfile? @relation(fields: [brandVoiceId], references: [id], onDelete: SetNull)
+  channel            Platform
+  language           String             @default("English")
+  brief              String
+  targetKeywords     String?
+  variants           Json
+  validationWarnings Json?
+  status             String             @default("DRAFT")
+  reviewedById       String?
+  approvedAt         DateTime?
+  exportedAt         DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  @@index([agencyId, clientId, createdAt])
+}
+
+model ResearchBrief {
+  id          String           @id @default(cuid())
+  agencyId    String
+  clientId    String
+  topic       String
+  summary     String
+  findings    Json
+  hypotheses  Json?
+  status      String           @default("COMPLETED")
+  sources     ResearchSource[]
+  createdById String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@index([agencyId, clientId, createdAt])
+}
+
+model ResearchSource {
+  id            String        @id @default(cuid())
+  briefId       String
+  brief         ResearchBrief @relation(fields: [briefId], references: [id], onDelete: Cascade)
+  sourceUrl     String
+  sourceTitle   String
+  quotedSnippet String
+  retrievedAt   DateTime      @default(now())
+
+  @@index([briefId])
+}
+
+model KeywordImportBatch {
+  id                String           @id @default(cuid())
+  agencyId          String
+  clientId          String
+  adAccountLinkId   String?
+  sourceType        String
+  language          String           @default("English")
+  geography         String           @default("India")
+  currency          String           @default("INR")
+  timezone          String           @default("Asia/Kolkata")
+  dateStart         DateTime?
+  dateEnd           DateTime?
+  sourceFingerprint String
+  rowCount          Int              @default(0)
+  retrievedAt       DateTime         @default(now())
+  createdAt         DateTime         @default(now())
+  clusters          KeywordCluster[]
+  ideas             KeywordIdea[]
+
+  @@unique([agencyId, clientId, sourceFingerprint])
+  @@index([agencyId, clientId, createdAt])
+}
+
+model KeywordCluster {
+  id        String              @id @default(cuid())
+  agencyId  String
+  clientId  String
+  batchId   String?
+  batch     KeywordImportBatch? @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  name      String
+  intent    String
+  language  String              @default("English")
+  geography String              @default("India")
+  ideas     KeywordIdea[]
+  createdAt DateTime            @default(now())
+  updatedAt DateTime            @updatedAt
+
+  @@index([agencyId, clientId, createdAt])
+}
+
+model KeywordIdea {
+  id                     String              @id @default(cuid())
+  clusterId              String
+  cluster                KeywordCluster      @relation(fields: [clusterId], references: [id], onDelete: Cascade)
+  batchId                String?
+  batch                  KeywordImportBatch? @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  agencyId               String
+  clientId               String
+  campaignName           String?
+  adGroupName            String?
+  keyword                String
+  intent                 String
+  matchTypeSuggestion    String              @default("PHRASE")
+  metricsSource          String
+  impressions            Int?
+  clicks                 Int?
+  spendMicros            BigInt?
+  conversions            Decimal?
+  avgMonthlySearches     Int?
+  competitionIndex       Int?
+  lowTopOfPageBidMicros  BigInt?
+  highTopOfPageBidMicros BigInt?
+  isNegativeCandidate    Boolean             @default(false)
+  negativeReason         String?
+  status                 String              @default("ACTIVE")
+  createdAt              DateTime            @default(now())
+  updatedAt              DateTime            @updatedAt
+
+  @@index([clusterId, status])
+  @@index([agencyId, clientId, status])
+}
+
+model McpApiToken {
+  id               String    @id @default(cuid())
+  agencyId         String
+  createdByUserId  String
+  name             String
+  tokenPrefix      String
+  tokenHash        String    @unique
+  audience         String
+  clientScopeMode  String    @default("RESTRICTED")
+  allowedClientIds Json
+  allowedTools     Json
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  lastUsedAt       DateTime?
+  createdAt        DateTime  @default(now())
+
+  @@index([agencyId, revokedAt, expiresAt])
+}
+
+model McpOAuthCode {
+  id               String    @id @default(cuid())
+  codeHash         String    @unique
+  agencyId         String
+  userId           String
+  clientIdParam    String
+  redirectUri      String
+  codeChallenge    String
+  resource         String
+  scope            String
+  clientScopeMode  String    @default("RESTRICTED")
+  allowedClientIds Json
+  allowedTools     Json
+  expiresAt        DateTime
+  consumedAt       DateTime?
+  createdAt        DateTime  @default(now())
+
+  @@index([expiresAt])
+}
+
+model McpConnection {
+  id                  String             @id @default(cuid())
+  agencyId            String
+  name                String
+  serverUrl           String
+  serverOrigin        String
+  transportType       String             @default("STREAMABLE_HTTP")
+  encryptedAuthConfig String?
+  allowedTools        Json
+  toolClassifications Json?
+  allowWriteTools     Boolean            @default(false)
+  version             Int                @default(1)
+  status              String             @default("PENDING")
+  lastCheckedAt       DateTime?
+  lastError           String?
+  bindings            McpClientBinding[]
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+
+  @@index([agencyId, status])
+}
+
+model McpClientBinding {
+  id                 String        @id @default(cuid())
+  agencyId           String
+  connectionId       String
+  connection         McpConnection @relation(fields: [connectionId], references: [id], onDelete: Cascade)
+  clientId           String
+  approvedResourceId String?
+  enabledTools       Json
+  createdAt          DateTime      @default(now())
+
+  @@unique([connectionId, clientId])
+  @@index([agencyId, clientId])
+}
+
+model ProviderRateSlot {
+  slotKey         String   @id
+  nextAvailableAt DateTime
+  dailyCount      Int      @default(0)
+  dailyWindowDate String
+  updatedAt       DateTime @updatedAt
 }

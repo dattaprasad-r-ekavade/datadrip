@@ -3,6 +3,7 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { AgencyService, UpdateAgencyInput } from "@/lib/services/agency";
 import { requireSuperAdminSession } from "@/lib/auth/session";
+import { canPerformAction } from "@/lib/auth/rbac";
 
 interface RouteParams {
   params: Promise<{
@@ -25,7 +26,6 @@ export async function GET(request: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: "Agency not found" }, { status: 404 });
     }
 
-    // Check if user has access to this agency
     const user = await prisma.user.findUnique({
       where: { id: session.user.id },
       select: { isSuperAdmin: true, agencyId: true },
@@ -54,18 +54,32 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // Check if user has access to this agency
     const user = await prisma.user.findUnique({
       where: { id: session.user.id },
-      select: { isSuperAdmin: true, agencyId: true },
+      select: { isSuperAdmin: true, agencyId: true, role: true },
     });
 
-    if (!user?.isSuperAdmin && user?.agencyId !== id) {
+    if (!canPerformAction(user, "agency:update_settings", id)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    const body: UpdateAgencyInput = await request.json();
-    const agency = await AgencyService.update(id, body);
+    const body = (await request.json()) as UpdateAgencyInput;
+
+    if (body.plan !== undefined && !canPerformAction(user, "agency:update_plan", id)) {
+      return NextResponse.json(
+        { error: "Forbidden: subscription plan cannot be changed from agency settings" },
+        { status: 403 }
+      );
+    }
+
+    const agency = user?.isSuperAdmin
+      ? await AgencyService.update(id, body)
+      : await AgencyService.updateSettings(id, {
+          name: body.name,
+          timezone: body.timezone,
+          aiEnabled: body.aiEnabled,
+          settings: body.settings,
+        });
 
     return NextResponse.json(agency);
   } catch (error) {

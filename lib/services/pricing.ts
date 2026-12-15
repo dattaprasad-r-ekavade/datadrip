@@ -48,7 +48,21 @@ export class PricingService {
   static async getPlanForAgency(agency: { plan: string }) {
     const plans = await PricingService.listActive();
     if (plans.length === 0) {
-      return null;
+      return {
+        id: "default-fail-closed",
+        tier: agency.plan,
+        name: "Starter (Default)",
+        description: "Fail-closed default limits while pricing plans are unseeded",
+        priceMonthly: 1499,
+        priceYearly: 14990,
+        currency: "INR",
+        billingInterval: "monthly",
+        clientLimit: 5,
+        userLimit: 2,
+        aiCredits: 50,
+        features: [],
+        isActive: true,
+      };
     }
     const match = plans.find((plan) => plan.tier === agency.plan);
     return match ?? plans[0];

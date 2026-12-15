@@ -50,14 +50,17 @@ export async function PATCH(request: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    if (!user.isSuperAdmin && user.role === "MEMBER") {
+    if (!user.isSuperAdmin && (user.role === "MEMBER" || !user.agencyId)) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    const updated = await InsightService.updateStatus(id, status);
+    const updated = await InsightService.updateStatus(id, status, {
+      agencyId: user.agencyId,
+      isSuperAdmin: user.isSuperAdmin,
+    });
 
-    if (!user.isSuperAdmin && user.agencyId !== updated.client.agencyId) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    if (!updated) {
+      return NextResponse.json({ error: "Insight not found" }, { status: 404 });
     }
 
     return NextResponse.json({ insight: updated });

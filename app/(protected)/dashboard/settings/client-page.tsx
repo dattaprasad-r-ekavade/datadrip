@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { AgencyService } from "@/lib/services/agency";
 import { AgencyForm } from "@/components/forms/agency-form";
 import { useToast } from "@/hooks/use-toast";
 
@@ -23,16 +22,27 @@ export default function AgencySettingsPage({ agency }: AgencySettingsPageProps) 
   const handleUpdateAgency = async (data: { name: string; timezone: string; aiEnabled?: boolean }) => {
     setIsLoading(true);
     try {
-      await AgencyService.update(agency.id, data);
+      const response = await fetch("/api/agency/me", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+
+      const payload = (await response.json().catch(() => ({}))) as { error?: string };
+
+      if (!response.ok) {
+        throw new Error(payload.error || "Failed to update agency settings.");
+      }
+
       toast({
         title: "Success",
         description: "Agency settings updated successfully.",
       });
       router.refresh();
-    } catch {
+    } catch (error) {
       toast({
         title: "Error",
-        description: "Failed to update agency settings.",
+        description: error instanceof Error ? error.message : "Failed to update agency settings.",
         variant: "destructive",
       });
     } finally {

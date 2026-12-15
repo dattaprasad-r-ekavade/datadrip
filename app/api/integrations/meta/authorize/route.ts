@@ -2,7 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { buildMetaAuthUrl } from "@/lib/integrations/meta";
-import { createOAuthState } from "@/lib/integrations/oauth-state";
+import {
+  createOAuthAttempt,
+  getOAuthBindingCookieName,
+  sanitizeReturnTo,
+} from "@/lib/integrations/oauth-state";
+import { canPerformAction } from "@/lib/auth/rbac";
 
 export async function GET(request: NextRequest) {
   const session = await auth();
@@ -12,11 +17,7 @@ export async function GET(request: NextRequest) {
 
   const { searchParams } = new URL(request.url);
   const clientId = searchParams.get("clientId");
-  const requestedReturnTo = searchParams.get("returnTo");
-  const returnTo =
-    requestedReturnTo && requestedReturnTo.startsWith("/")
-      ? requestedReturnTo
-      : "/dashboard/clients";
+  const returnTo = sanitizeReturnTo(searchParams.get("returnTo"));
 
   if (!clientId) {
     return NextResponse.json({ error: "Client ID required" }, { status: 400 });
@@ -24,7 +25,7 @@ export async function GET(request: NextRequest) {
 
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
-    select: { agencyId: true, isSuperAdmin: true },
+    select: { agencyId: true, isSuperAdmin: true, role: true },
   });
 
   const client = await prisma.client.findUnique({
@@ -36,18 +37,26 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: "Client not found" }, { status: 404 });
   }
 
-  if (!user?.isSuperAdmin && user?.agencyId !== client.agencyId) {
+  if (!canPerformAction(user, "integration:connect", client.agencyId)) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const state = createOAuthState({
+  const attempt = await createOAuthAttempt({
     provider: "meta",
+    agencyId: client.agencyId,
     clientId,
-    userId: session.user.id,
+    initiatingUserId: session.user.id,
     returnTo,
-    exp: Date.now() + 10 * 60 * 1000,
   });
 
-  const url = buildMetaAuthUrl(state);
-  return NextResponse.redirect(url);
+  const url = buildMetaAuthUrl(attempt.state);
+  const response = NextResponse.redirect(url);
+  response.cookies.set(getOAuthBindingCookieName(attempt.nonce), attempt.sessionBinding, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/api/integrations",
+    maxAge: 600,
+  });
+  return response;
 }

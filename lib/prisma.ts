@@ -32,7 +32,17 @@ const prismaClient = globalForPrisma.prisma ?? createPrismaClient();
 const SENSITIVE_FIELDS: Record<string, string[]> = {
   MetaAccount: ["accessToken", "refreshToken"],
   GoogleAccount: ["accessToken", "refreshToken"],
+  ProviderAuthorization: ["accessToken", "refreshToken"],
   AIProvider: ["apiKey"],
+};
+
+const NESTED_RELATION_MODELS: Record<string, string> = {
+  metaAccount: "MetaAccount",
+  googleAccount: "GoogleAccount",
+  authorization: "ProviderAuthorization",
+  providerAuthorizations: "ProviderAuthorization",
+  client: "Client",
+  clients: "Client",
 };
 
 const encryptValue = (value: unknown) => {
@@ -75,26 +85,42 @@ const encryptData = (model: string | undefined, data: Record<string, unknown> | 
   }
 };
 
-const decryptResult = (model: string | undefined, result: unknown) => {
-  if (!model || !result) {
+const decryptResult = (
+  model: string | undefined,
+  result: unknown,
+  visited: WeakSet<object> = new WeakSet()
+) => {
+  if (!model || !result || typeof result !== "object") {
     return;
   }
 
-  const fields = SENSITIVE_FIELDS[model];
-  if (!fields) {
+  if (visited.has(result)) {
     return;
   }
-
-  const decryptRecord = (record: Record<string, unknown>) => {
-    for (const field of fields) {
-      record[field] = decryptValue(record[field]);
-    }
-  };
+  visited.add(result);
 
   if (Array.isArray(result)) {
-    result.forEach((record) => decryptRecord(record as Record<string, unknown>));
-  } else if (typeof result === "object") {
-    decryptRecord(result as Record<string, unknown>);
+    for (const item of result) {
+      decryptResult(model, item, visited);
+    }
+    return;
+  }
+
+  const record = result as Record<string, unknown>;
+  const fields = SENSITIVE_FIELDS[model];
+  if (fields) {
+    for (const field of fields) {
+      if (field in record) {
+        record[field] = decryptValue(record[field]);
+      }
+    }
+  }
+
+  for (const [relationKey, nestedModel] of Object.entries(NESTED_RELATION_MODELS)) {
+    const nestedValue = record[relationKey];
+    if (nestedValue && typeof nestedValue === "object") {
+      decryptResult(nestedModel, nestedValue, visited);
+    }
   }
 };
 
