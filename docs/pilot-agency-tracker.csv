@@ -1,0 +1,13 @@
+agency_name,week_number,review_date,data_source_mode,reconciliation_pass,minutes_saved,suggestions_generated,suggestions_approved,suggestions_tested,incorrect_suggestions,source_accuracy_pct,support_minutes,ai_cost_inr,pilot_price_inr,renewed_full_price,decision_notes
+Agency 1 (TBD),1,,CSV_SHEETS,PENDING,0,0,0,0,0,,0,0,2999,PENDING,Initial onboarding & 7-day reconciliation
+Agency 1 (TBD),2,,CSV_SHEETS,PENDING,0,0,0,0,0,,0,0,2999,PENDING,Keywords + ad copy + first experiment batch
+Agency 1 (TBD),3,,CSV_SHEETS,PENDING,0,0,0,0,0,,0,0,2999,PENDING,Experiment outcome review + CRM CPL check
+Agency 1 (TBD),4,,CSV_SHEETS,PENDING,0,0,0,0,0,,0,0,2999,PENDING,Week 4 renewal decision
+Agency 2 (TBD),1,,CSV_SHEETS,PENDING,0,0,0,0,0,,0,0,2999,PENDING,Initial onboarding & 7-day reconciliation
+Agency 2 (TBD),2,,CSV_SHEETS,PENDING,0,0,0,0,0,,0,0,2999,PENDING,Keywords + ad copy + first experiment batch
+Agency 2 (TBD),3,,CSV_SHEETS,PENDING,0,0,0,0,0,,0,0,2999,PENDING,Experiment outcome review + CRM CPL check
+Agency 2 (TBD),4,,CSV_SHEETS,PENDING,0,0,0,0,0,,0,0,2999,PENDING,Week 4 renewal decision
+Agency 3 (TBD),1,,CSV_SHEETS,PENDING,0,0,0,0,0,,0,0,2999,PENDING,Initial onboarding & 7-day reconciliation
+Agency 3 (TBD),2,,CSV_SHEETS,PENDING,0,0,0,0,0,,0,0,2999,PENDING,Keywords + ad copy + first experiment batch
+Agency 3 (TBD),3,,CSV_SHEETS,PENDING,0,0,0,0,0,,0,0,2999,PENDING,Experiment outcome review + CRM CPL check
+Agency 3 (TBD),4,,CSV_SHEETS,PENDING,0,0,0,0,0,,0,0,2999,PENDING,Week 4 renewal decision
