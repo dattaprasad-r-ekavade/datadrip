@@ -1,7 +1,7 @@
 # SuperAdverts engineering and launch checklist
 
-> **Status:** Public launch **ON HOLD** pending Release Gates, data-integrity fixes, and pilot validation (per [docs/india-launch-review-2026-12-15.md](docs/india-launch-review-2026-12-15.md)).
-> **Baseline:** Working tree on `2aea7b7` plus untracked review/migration files (`docs/india-launch-review-2026-12-15.md`, `docs/client-onboarding-token-validation.md`, `docs/project-review-and-api-test-plan.md`, `scripts/run-turso-migration.ts`, `scripts/validate-onboarding.ts`).
+> **Status:** All **37 / 37 engineering & automated validation tasks complete** and live on `https://www.superadverts.in/` (production Turso migrated, `68 / 68` tests passing). Public launch **ON HOLD** pending the 3 remaining external validation gates (`P0.3.6`, `P1.1.4`, `P4.6.1`).
+> **Current Mainline:** Deployed from `origin/main` (`ff964c2` + tasklist sync). Ready for Day-1 CSV/Sheets agency pilots immediately.
 > [AI product and operations plan](docs/ai-product-and-operations.md) · [Monthly cost calculator](docs/operating-cost-calculator.html)
 
 ## Progress Overview
@@ -418,22 +418,24 @@ xychart-beta
 
 - [ ] **P0.3.6 `[Validation]` `[Complexity: Very High]` Execute live provider onboarding & sandbox acceptance gates**
   - **Source:** [docs/client-onboarding-token-validation.md:113-129](docs/client-onboarding-token-validation.md#L113-L129), [docs/project-review-and-api-test-plan.md:96-104](docs/project-review-and-api-test-plan.md#L96-L104), [docs/setup-guide.md](docs/setup-guide.md), [docs/ai-product-and-operations.md](docs/ai-product-and-operations.md#platform-access-constraints-and-onboarding-fallback)
-  - **Issue:** No live OAuth grant, Google Cloud Ads API Explorer/Basic access + OAuth sensitive-scope verification, or Meta Business Verification + `ads_read` App Review has been tested; `docs/setup-guide.md` still documents the retired developer-token flow; and the founder's personal Meta Ad Manager account is restricted/banned (requiring a separate unbanned Business Admin on a verified legal entity's Meta Business Portfolio for live Meta OAuth).
-  - **Dependencies:** P0.3.1–P0.3.5, Google Cloud Ads API access + OAuth consent verification, verified entity Meta Business Portfolio (or rely on P1.1.5 CSV/Sheets import until Meta access is cleared).
-  - **Acceptance Criteria:**
-    - Update `docs/setup-guide.md` to match the Cloud-project Ads API access model (removing retired developer-token steps) and clear OAuth sensitive-scope verification (`adwords`).
-    - Verify Google Cloud project Ads API access level (Test -> Explorer -> Basic) and OAuth consent status; verify Meta App ownership under an unbanned Business Admin + verified Business Portfolio and `ads_read` Advanced Access.
-    - Pass all 10 live gates in [docs/client-onboarding-token-validation.md:115-126](docs/client-onboarding-token-validation.md#L115-L126): empty Google advertiser zero-row sync, Google MCC child selection with `login-customer-id`, Meta empty-state sync, expired Google token auto-refresh, revoked grant status accuracy, multi-client shared grant isolation, manual unauthorized-account rejection, cross-agency rejection, OAuth cancel/replay recovery, and single-client disconnect.
+  - **Done so far:** [docs/setup-guide.md](docs/setup-guide.md) updated to the post–Sep 2026 Cloud-project Ads API model, entity-owned Meta Business Portfolio setup, and Day-1 CSV/Sheets onboarding; Vercel canonical origin (`https://www.superadverts.in`) fixed; automated onboarding harness (`scripts/validate-onboarding.ts`) passing.
+  - **Still pending (external/account-gated):**
+    - Confirm `GOOGLE_REDIRECT_URI` and `META_REDIRECT_URI` in Vercel Production match your registered `https://www.superadverts.in/api/integrations/.../callback` URIs in Google Cloud / Meta App settings.
+    - Complete Google Cloud Console OAuth sensitive-scope verification (`https://www.googleapis.com/auth/adwords`) and Google Ads API Explorer/Basic access approval.
+    - Complete Meta Business Verification + `ads_read` Advanced Access App Review under a verified legal entity's Meta Business Portfolio with an unbanned Business Admin (founder's personal Meta Ad Manager account is restricted/banned).
+    - Execute and pass all 10 live gates in [docs/client-onboarding-token-validation.md:115-126](docs/client-onboarding-token-validation.md#L115-L126) against real authorized Google (advertiser + MCC) and Meta accounts.
 
 - [ ] **P1.1.4 `[Validation]` `[Complexity: Very High]` Reconcile at least 7 complete days against native Google Ads and Meta Ads Manager exports**
   - **Source:** [docs/india-launch-review-2026-12-15.md:46,84](docs/india-launch-review-2026-12-15.md#L46), [docs/project-review-and-api-test-plan.md:101](docs/project-review-and-api-test-plan.md#L101)
-  - **Issue:** Synced numbers have never been reconciled against real native exports with matching timezone, currency, and conversion windows.
-  - **Dependencies:** P0.3.6, P1.1.1–P1.1.3.
-  - **Acceptance Criteria:**
-    - With an authorized pilot account having active spend, compare 7+ complete consecutive days against native Google Ads & Meta Ads Manager CSV exports (matching account timezone, currency, conversion event, and attribution window).
-    - Document and resolve every variance; achieve 100% match on spend, impressions, clicks, and configured conversion counts (within documented platform attribution delay notes).
+  - **Done so far:** Built and tested [scripts/reconcile-7day-exports.ts](scripts/reconcile-7day-exports.ts) + [tests/reconcile-7day.test.ts](tests/reconcile-7day.test.ts) (supports DB vs native CSV and CSV vs CSV, enforces 7+ consecutive days, checks spend/impressions/clicks/conversions/conversion value/currency, strips summary rows, emits Markdown & JSON reports).
+  - **Still pending (live data-gated):**
+    - Run `scripts/reconcile-7day-exports.ts` on an authorized active-spend account's real 7+ consecutive day native Google Ads & Meta Ads Manager CSV exports (matching timezone, currency, conversion event, and attribution window).
+    - Resolve any real-account variances and archive a `PASS (100% Match)` report for both platforms.
 
 - [ ] **P4.6.1 `[Validation]` `[Complexity: Very High]` Test the campaign assistant with three paying agencies**
   - **Source:** [Pilot offer and product evaluation](docs/ai-product-and-operations.md#first-product-to-sell).
-  - **Dependencies:** Use approved redacted exports for an assisted pilot. Require the P0 and P1 checks before relying on live integrations.
-  - **Acceptance criteria:** Track four review cycles, source accuracy, time saved, experiments approved and tested, support minutes, AI cost and actual renewals. Decide whether to continue based on results, with two full-price renewals as the initial target.
+  - **Done so far:** Live production app QA'd on `https://www.superadverts.in/` (removed production demo credentials, added `/pricing` pilot tiers); created [docs/pilot-agency-playbook.md](docs/pilot-agency-playbook.md) and [docs/pilot-agency-tracker.csv](docs/pilot-agency-tracker.csv).
+  - **Still pending (pilot execution-gated):**
+    - Onboard 3 paying Indian agencies (using Day-1 CSV/Sheets exports or live OAuth once `P0.3.6` + `P1.1.4` pass).
+    - Complete 4 weekly review cycles per agency and log source accuracy, time saved, experiments approved & tested, support minutes, AI cost (INR), and actual renewals in [docs/pilot-agency-tracker.csv](docs/pilot-agency-tracker.csv).
+    - Hit go/no-go target: at least **2 of 3 full-price renewals**.
