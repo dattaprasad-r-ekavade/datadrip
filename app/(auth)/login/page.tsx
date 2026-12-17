@@ -31,7 +31,11 @@ export default async function LoginPage() {
         <LoginForm />
       </div>
       <footer className="mt-12 text-center text-sm text-muted-foreground">
-        Need an invite?{" "}
+        New to SuperAdverts?{" "}
+        <Link href="/signup" className="font-medium text-foreground underline">
+          Create a free pilot account
+        </Link>{" "}
+        ·{" "}
         <Link href="/contact" className="underline">
           Talk to our team
         </Link>

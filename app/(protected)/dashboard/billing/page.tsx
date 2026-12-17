@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { requireSession } from "@/lib/auth/session";
 import { PricingService } from "@/lib/services/pricing";
+import { QuotaService } from "@/lib/services/quotas";
 import { isSelfServiceBillingEnabled } from "@/lib/services/billing";
 import BillingClientPage from "./client-page";
 
@@ -84,16 +85,18 @@ export default async function BillingPage() {
         monthlyCreditsUsed: Math.max(creditUnits, insightCount),
       };
 
-      const matchedPlan = await PricingService.getPlanForAgency(agency);
-      if (matchedPlan) {
-        activePlanLimits = {
-          name: matchedPlan.name,
-          priceMonthly: Number(matchedPlan.priceMonthly),
-          clientLimit: matchedPlan.clientLimit ?? null,
-          userLimit: matchedPlan.userLimit ?? null,
-          aiCredits: matchedPlan.aiCredits ?? null,
-        };
-      }
+      const [matchedPlan, effectiveLimits] = await Promise.all([
+        PricingService.getPlanForAgency(agency),
+        QuotaService.getEffectiveLimits(agency.id),
+      ]);
+      activePlanLimits = {
+        name: agency.billingStatus === "FREE_PILOT" ? "Free Pilot" : (matchedPlan?.name ?? agency.plan),
+        priceMonthly:
+          agency.billingStatus === "FREE_PILOT" ? 0 : Number(matchedPlan?.priceMonthly ?? 0),
+        clientLimit: effectiveLimits.clientLimit,
+        userLimit: effectiveLimits.userLimit,
+        aiCredits: effectiveLimits.aiCredits,
+      };
 
       invoices = dbInvoices.map((inv) => ({
         id: inv.id,

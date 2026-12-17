@@ -132,11 +132,11 @@ export default function LandingPage() {
               Sign In
             </Link>
             <Button asChild>
-              <Link href="/contact">Request Pilot</Link>
+              <Link href="/signup">Start Free Pilot</Link>
             </Button>
           </div>
           <Button asChild className="md:hidden">
-            <Link href="/contact">Request Pilot</Link>
+            <Link href="/signup">Start Free Pilot</Link>
           </Button>
         </nav>
       </header>
@@ -157,8 +157,8 @@ export default function LandingPage() {
             </p>
             <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
               <Button size="lg" asChild className="h-12 px-8">
-                <Link href="/contact">
-                  Request Pilot Access
+                <Link href="/signup">
+                  Start Free Pilot
                   <ArrowRight className="ml-2 h-5 w-5" />
                 </Link>
               </Button>
@@ -276,8 +276,8 @@ export default function LandingPage() {
             </p>
             <div className="mt-8 flex flex-col items-center justify-center gap-4 sm:flex-row">
               <Button size="lg" variant="secondary" asChild className="h-12 px-8">
-                <Link href="/contact">
-                  Request Pilot Access
+                <Link href="/signup">
+                  Create Free Pilot Account
                   <ArrowRight className="ml-2 h-5 w-5" />
                 </Link>
               </Button>

@@ -95,9 +95,17 @@ export default function BillingClientPage({
             </div>
             <div className="text-right">
               <div className="text-2xl font-bold">
-                {activePlanLimits ? formatInr(activePlanLimits.priceMonthly) : "Custom"}
+                {agency.billingStatus === "FREE_PILOT"
+                  ? "Free"
+                  : activePlanLimits
+                    ? formatInr(activePlanLimits.priceMonthly)
+                    : "Custom"}
               </div>
-              <div className="text-xs text-muted-foreground">per month + GST</div>
+              <div className="text-xs text-muted-foreground">
+                {agency.billingStatus === "FREE_PILOT"
+                  ? "No payment required during pilot"
+                  : "per month + GST"}
+              </div>
             </div>
           </CardHeader>
           <CardContent>

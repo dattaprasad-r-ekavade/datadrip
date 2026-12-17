@@ -110,7 +110,7 @@ export default async function PricingPage() {
               <Link href="/login">Sign In</Link>
             </Button>
             <Button size="sm" asChild>
-              <Link href="/contact">Request Pilot</Link>
+              <Link href="/signup">Start Free Pilot</Link>
             </Button>
           </div>
         </div>
@@ -120,9 +120,14 @@ export default async function PricingPage() {
         <div className="mb-12 text-center">
           <h1 className="text-4xl font-bold tracking-tight">Pilot Pricing (INR)</h1>
           <p className="mt-3 text-muted-foreground">
-            Currently onboarding founder-supported Indian agency pilots. Plans exclude applicable
-            GST.
+            Free pilot access is open right now — no credit card or payment required to test.
+            Future paid plans below exclude applicable GST.
           </p>
+          <div className="mt-6">
+            <Button size="lg" asChild>
+              <Link href="/signup">Create Free Pilot Account</Link>
+            </Button>
+          </div>
         </div>
 
         <div className="mx-auto grid max-w-5xl gap-6 md:grid-cols-3">

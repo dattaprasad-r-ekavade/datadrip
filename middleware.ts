@@ -13,7 +13,8 @@ export default auth((request) => {
   const isProtectedRoute = 
     pathname.startsWith("/dashboard") || 
     pathname.startsWith("/admin");
-  const isAuthRoute = pathname === "/login" || pathname === "/login/verify";
+  const isAuthRoute =
+    pathname === "/login" || pathname === "/login/verify" || pathname === "/signup";
 
   if (!session && isProtectedRoute) {
     const loginUrl = nextUrl.clone();
@@ -41,9 +42,10 @@ export default auth((request) => {
 
 export const config = {
   matcher: [
-    "/dashboard/:path*", 
-    "/admin/:path*", 
-    "/login", 
-    "/login/verify"
+    "/dashboard/:path*",
+    "/admin/:path*",
+    "/login",
+    "/login/verify",
+    "/signup",
   ],
 };
